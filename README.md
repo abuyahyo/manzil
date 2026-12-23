@@ -1,138 +1,60 @@
-> **Manzil — Full-Stack Real-Time Taxi App**
-> A complete ride-hailing platform built from scratch. Features: real-time GPS tracking (Socket.io), custom fare negotiation, integrated payments (Payme/Click), and a transparent user-blocking system.
-> **Tech Stack:** Node.js, Express, React, Supabase (PostgreSQL), Socket.io, Leaflet.
+# Manzil — Full-Stack Real-Time Taxi Platform
 
+AI yordamida (**Vibe Coding**) noldan yaratilgan real vaqtdagi taksi platformasi: yo‘lovchi narxni o‘zi taklif qiladi, haydovchilar rozilik bildiradi yoki o‘z narxini beradi.
 
-# 🚕 Manzil — нархни ўзингиз белгилайдиган такси дастури
-
-Веб-дастур: йўловчи нархни ўзи таклиф қилади, ҳайдовчилар рози бўлади ёки ўз нархини беради. Дастурнинг ўзига хос томони — **бошқа иловалардаги камчиликлар ечилган** ва уларда йўқ функциялар қўшилган.
-
-## Тузилиши
+## Tuzilishi
 
 ```
-taxi-app/
-├── backend/    # Node.js + Express + Socket.io + PostgreSQL
-└── frontend/   # React + Vite + Leaflet харита
+manzil/
+├── backend/                # Node.js, Express 5, Socket.io 4, PostgreSQL (Supabase)
+│   ├── migrations/         # 19 ta SQL migratsiya (RLS, Telegram, Google, nizo, PIN...)
+│   ├── test/               # 11 ta avtomatlashtirilgan test
+│   └── TOLOV.md            # Payme / Click to‘lov integratsiya hujjati
+├── frontend/               # React 19, Vite 8, Leaflet, PWA (push-sw.js), Vitest
+└── start.ps1               # Build + backend + tunnel bitta buyruqda
 ```
 
-## Ишга тушириш
+## Asosiy funksiyalar
 
-### 1. Backend
+- **Narx kelishuvi va real vaqt:** Socket.io orqali tezkor taklif/qarshi taklif, haydovchi uchun oldindan **yo‘l prevyusi**, ichki chat va jonli GPS kuzatuv.
+- **Xavfsizlik va adolat:**
+  - **Shaffof bloklash:** admin sababsiz bloklay olmaydi; sabab va vaqt bazada (`blok_sababi`, `blok_vaqti`) saqlanadi va foydalanuvchiga aniq ko‘rsatiladi.
+  - **GPS tasdiq:** "Yetib keldim" tugmasi 200 m radiusda tekshiriladi.
+  - **PIN-kod**, **Row-Level Security (`enable_rls.sql`)**, JWT va bcryptjs.
+- **Kengaytirilgan servis modullari (migratsiyalarda):**
+  - Google OAuth va Telegram bot/webhook integratsiyasi
+  - Payme + Click checkout URL va webhook’lar (`TOLOV.md`), obuna va reklama to‘lovlari
+  - Oraliq manzillar (*multi-stop*), oldindan rejalashtirilgan safar, kutish haqi
+  - Nizolar (*disputes*), yo‘qolgan/topilgan buyumlar (*lost & found*), referal tizimi
+  - Haydovchi onboarding, haydovchi kodi, tariflar, sevimli haydovchilar, saqlangan manzillar
+  - Reyting va ogohlantirishlar tizimi
+- **Oila uchun jonli kuzatuv:** `/k/:kalit` — ro‘yxatdan o‘tmasdan real vaqtda kuzatish havolasi (4 soat).
+- **Til va PWA:** 3 til (O‘zbek kirill, O‘zbek lotin, Rus), `push-sw.js` push bildirishnomalar va to‘liq PWA ikonkalari.
+
+## Testlar (`backend/test/`)
+
+11 ta test moduli mavjud: `payme`, `click`, `tolovHolat`, `google`, `telegram`, `telegramWebhook`, `kutishHaqi`, `nizo`, `pin`, `referral`, `reyting`. Frontend’da `vitest.config.js` sozlangan.
+
+## Ishga tushirish
+
 ```bash
 cd backend
 npm install
 createdb taxi_app
 psql -d taxi_app -f src/config/schema.sql
-cp .env.example .env   # маълумотларни ўзгартиринг
-npm run dev            # http://localhost:5000
+cp .env.example .env
+npm run dev
 ```
 
-### 2. Frontend (янги терминалда)
 ```bash
 cd frontend
 npm install
-npm run dev            # http://localhost:5173
+npm run dev
 ```
 
-## Барқарор публик URL (картасиз)
+Production’da backend `frontend/dist` ni **same-origin** (5000-port) da beradi; Windows’da `.\start.ps1` orqali Cloudflare Tunnel yoki ngrok bilan ishga tushirish mumkin.
 
-**Муҳим:** backend frontend build'ни **бир origin**'да беради (`frontend/dist` → static + SPA fallback),
-api.js ҳам production'да same-origin ишлатади. Шунинг учун тоннел URL ўзгарса ҳам
-**илова синмайди** — фақат публик ҳавола янги бўлади. Илова тўлиқ ишлаши учун:
-аввал `cd frontend && npm run build`, кейин backend'ни ишга туширинг (у dist'ни беради),
-сўнг тоннелни **5000-портга** қаратинг (5173 эмас).
+## Texnologiyalar
 
-Тоннел вариантлари:
-- **Cloudflare quick tunnel** — `cloudflared tunnel --url http://localhost:5000`.
-  Бепул, картасиз, лекин URL **ҳар сафар ўзгаради**.
-- **ngrok бепул статик домен** — URL **барқарор** (ҳар рестартда бир хил), карта **керак эмас**.
-  1. https://dashboard.ngrok.com/domains — 1 та текин домен олинг (масалан `sizniki.ngrok-free.app`).
-  2. `ngrok http 5000 --domain sizniki.ngrok-free.app`
-  3. Шу ҳаволани ҳайдовчи/йўловчиларга тарқатинг — у ўзгармайди.
-
-### Битта буйруқ билан (start.ps1)
-Repo илдизида `start.ps1` бор — frontend build + backend + тоннелни кетма-кет ишга туширади:
-```powershell
-.\start.ps1                                          # cloudflared (ўзгарувчан URL)
-$env:NGROK_DOMAIN="sizniki.ngrok-free.app"; .\start.ps1   # ngrok (барқарор URL)
-```
-
-## Саҳифалар
-
-| Йўл | Саҳифа |
-|-----|--------|
-| `/` | Рол танлаш |
-| `/yolovchi` | Йўловчи — буюртма, чат, GPS, тўлов, улашиш |
-| `/haydovchi` | Ҳайдовчи — буюртмалар, машина профили, статистика |
-| `/admin` | Админ панели — статистика, шаффоф блоклаш |
-| `/tarix` | Сафар тарихи (логин керак) |
-| `/k/:kalit` | Улашилган сафар — оила реал вақтда кузатади |
-
-## Тайёр функциялар
-
-- ✅ Рўйхатдан ўтиш / Кириш (JWT)
-- ✅ Йўловчи харита билан манзил танлаш + сақланган Уй/Иш манзиллари
-- ✅ Нархни ўзингиз белгилаш: йўловчи нархни таклиф, ҳайдовчи рози ёки ўз нархи
-- ✅ Реал вақт алоқаси (Socket.io)
-- ✅ Йўл превью ҳайдовчига — қабул қилишдан **олдин** маршрутни кўради
-- ✅ Чат — йўловчи ↔ ҳайдовчи, тарих базада
-- ✅ GPS кузатиш — йўловчи харитада ҳайдовчини кўради
-- ✅ Сафар тарихи + Баҳолаш (5 юлдуз + изоҳ → реал reyting)
-- ✅ Ҳайдовчи машина профили (модел, рақам, ранг)
-- ✅ Тўлов: Payme + Click checkout URL + Webhooks (JSON-RPC, Basic Auth)
-- ✅ Билдиришнома: овоз + браузер уведомление
-- ✅ 3 тил: Ўзбекча (кирилл), Oʻzbekcha (lotin), Русский
-- ✅ Шаффоф блоклаш (қуйида батафсил)
-- ✅ Сафарни улашиш — қисқа линк, оила логинсиз кузатади (4 соат)
-
-## 🌟 Рақобатчилардан ўрганиб қўшилган устунликлар
-
-| Бошқа иловалардаги муаммо | Бизнинг ечим |
-|---|---|
-| "Келди" деб алдаш | "Етиб келдим" GPS орқали текширилади (200 м ичида) |
-| Қўнғироқ телефон рақамини очиб қўяди | Илова ичида чат — телефон рақам кераксиз |
-| Манзил ҳайдовчига кўринмайди | Нарх, масофа, манзил + **визуал йўл превью** олдиндан |
-| **Адолатсиз блоклаш — сабабсиз** ⚠️ | **Шаффоф блоклаш** (қуйида) |
-| Оила сафарни кузата олмайди | Қисқа линк → реал GPS, бепул ҳаммага |
-| Карта мажбурий | Naqd to'lov + тест-режим (карта ёки Payme/Click) |
-
-## ⚖️ Шаффоф блоклаш — биз ўйлаб топдик
-
-**Муаммо:** Бошқа иловаларда блокланган фойдаланувчига **сабаб айтилмайди**. У "Аккаунт заблокирован" хабарини олади, ҳолос. Қўллаб-қувватловчига ёзади, 2-3 кун жавоб кутади, кўпинча "siyosatga zid" каби умумий жавоб. Бу:
-
-- Фойдаланувчи нима учун жазоланганини билмайди → тузатилолмайди
-- Адолатсиз бўлса исбот қилолмайди
-- Жанжалга ва рақибга ўтиб кетишга олиб келади
-
-**Бизнинг ечим — техник архитектурада маҳкам:**
-
-1. Админ блок қилмоқчи бўлса, **сабаб мажбурий** (UI'да ва backend'да). Сабабсиз тасдиқлаш техник жиҳатдан имконсиз:
-
-   ```js
-   if (!sabab) {
-     return res.status(400).json({ xato: 'Блоклаш сабабини кўрсатинг' });
-   }
-   ```
-
-2. Блокланган фойдаланувчи login қилгач, **сабабни ўзи кўради**:
-
-   ```
-   ❌ Ҳисобингиз блокланган (Кўп бекор қилиш — 7 кун ичида 12 марта)
-   ```
-
-3. База жадвалида ҳам сабаб ва вақт сақланади (`blok_sababi`, `blok_vaqti`) — кейинги аудит учун.
-
-**Натижа:**
-- Фойдаланувчи нимани тузатишни **аниқ билади**
-- Кейинги марта шу хатони қилмайди
-- Адолатсиз бўлса, аниқ далил билан шикоят қилади
-- Платформага ишонч ошади
-
-Manzil'да фойдаланувчини блоклаш сабабини очиқ кўрсатишга алоҳида эътибор берилган. **Manzil'нинг ўзига хос тамойили — шаффоф адолат.**
-
-## Технология стеки
-
-- **Backend:** Node.js, Express 5, Socket.io 4, PostgreSQL (Supabase), JWT, bcryptjs
-- **Frontend:** React 19, Vite 8, React Router 7, Leaflet, Axios, Socket.io-client
-- **i18n:** Ўз қурилмамиз, кутубхонасиз
-- **Деплой:** Cloudflare Tunnel (синов) — реал деплой учун Render/Fly/VPS
+- **Backend:** Node.js, Express 5, Socket.io 4, PostgreSQL (Supabase + RLS), JWT, bcryptjs
+- **Frontend:** React 19, Vite 8, React Router 7, Leaflet, Axios, Socket.io-client, Vitest
