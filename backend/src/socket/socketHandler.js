@@ -132,8 +132,10 @@ module.exports = (io) => {
 
     // ҲАЙДОВЧИ онлайн бўлади — KYC тасдиғи ва обуна текширилади
     socket.on('haydovchi_online', async (data) => {
-      if (socket.data.userId) {
-        // KYC тасдиғисиз онлайн бўлолмайди (Uber услубида — ҳужжатлар тасдиқлансин)
+      // Меҳмонлар, нотўғри JWT ва бошқа роллар ҳеч қачон ҳайдовчилар хонасига кирмайди.
+      if (!socket.data.userId || socket.data.rol !== 'haydovchi') return;
+      try {
+        // KYC тасдиқисиз онлайн бўлолмайди (Uber услубида — ҳужжатлар тасдиқлансин)
         const d = await query(`SELECT tasdiqlangan, tasdiq_holati FROM drivers WHERE user_id = $1`, [socket.data.userId]);
         if (!d.rows[0]?.tasdiqlangan) {
           const holat = d.rows[0]?.tasdiq_holati || 'yangi';
@@ -146,6 +148,9 @@ module.exports = (io) => {
           socket.emit('obuna_kerak', { sabab: 'Обунангиз тугаган. Янги обуна сотиб олинг.' });
           return;
         }
+      } catch (err) {
+        console.error('haydovchi_online tekshir xato:', err.message);
+        return;
       }
       socket.data.haydovchi_ism = data.ism;
       socket.join('haydovchilar');
@@ -282,56 +287,66 @@ module.exports = (io) => {
 
     // ҲАЙДОВЧИ нарх таклиф қилади
     socket.on('narx_taklif', async (taklif) => {
-      // Фақат онлайн (обунаси текширилган) ҳайдовчи таклиф бера олади.
-      // haydovchi_online'да 'haydovchilar' хонасига қўшилган — шуни талаб қиламиз.
-      if (!socket.data.userId || !socket.rooms.has('haydovchilar')) return;
-      // Сафар мавжуд ва ҳали кутилаётган бўлсагина таклиф қабул қиламиз
-      // (аллақачон қабул/бекор қилинган сафарга таклиф боришини тўсамиз).
-      let mijozId;
-      try {
-        const rr = await query(`SELECT mijoz_id, holat FROM rides WHERE id = $1`, [taklif.rideId]);
-        if (!rr.rows[0] || rr.rows[0].holat !== 'kutilmoqda') return;
-        mijozId = rr.rows[0].mijoz_id;
-      } catch (err) { console.error('narx_taklif tekshir xato:', err.message); return; }
-      // Нарх — сонга айлантириб текширамиз (сохта/бўш нарх таклиф юборилмасин)
-      const haydovchiNarx = Number(taklif.haydovchi_narx);
+      // Фақат онлайн, аутентификациядан ўтган ҳайдовчи таклиф бера олади.
+      if (!socket.data.userId || socket.data.rol !== 'haydovchi' || !socket.rooms.has('haydovchilar')) return;
+      const rideId = Number(taklif?.rideId);
+      const haydovchiNarx = Number(taklif?.haydovchi_narx);
+      if (!Number.isSafeInteger(rideId) || rideId <= 0) return;
       if (!Number.isFinite(haydovchiNarx) || haydovchiNarx <= 0) return;
-      // haydovchi_id, исм ва тасдиқ белгисини серверда аниқлаймиз — сохталаштириб бўлмайди
-      let tasdiqlangan = false;
-      let haydovchiIsm = null;
+
+      // Сафар ва ҳайдовчининг жорий DB ҳолатини бирга текширамиз.
+      // Мақсадли сафарда фақат айнан кўрсатилган ҳайдовчи таклиф бера олади.
+      let mijozId;
+      let haydovchiIsm;
       try {
-        const d = await query(`SELECT tasdiqlangan FROM drivers WHERE user_id = $1`, [socket.data.userId]);
-        tasdiqlangan = !!d.rows[0]?.tasdiqlangan;
-        const u = await query(`SELECT ism FROM users WHERE id = $1`, [socket.data.userId]);
-        haydovchiIsm = u.rows[0]?.ism || null;
-      } catch (err) { console.error('tasdiq tekshir xato:', err.message); }
-      // Таклифни эслаб қоламиз — танлашда нарх айнан шунга мос келиши шарт
-      let takliflar = safarTakliflari.get(taklif.rideId);
-      if (!takliflar) { takliflar = new Map(); safarTakliflari.set(taklif.rideId, takliflar); }
+        const rr = await query(
+          `SELECT r.mijoz_id, r.holat, r.maqsadli_haydovchi_id,
+                  u.rol, u.ism, d.tasdiqlangan
+             FROM rides r
+             LEFT JOIN users u ON u.id = $2
+             LEFT JOIN drivers d ON d.user_id = $2
+            WHERE r.id = $1`,
+          [rideId, socket.data.userId]
+        );
+        if (!rr.rows[0] || rr.rows[0].holat !== 'kutilmoqda') return;
+        const r = rr.rows[0];
+        if (r.rol !== 'haydovchi' || !r.tasdiqlangan) return;
+        if (r.maqsadli_haydovchi_id != null && Number(r.maqsadli_haydovchi_id) !== Number(socket.data.userId)) return;
+        mijozId = r.mijoz_id;
+        haydovchiIsm = r.ism || null;
+        if (!(await obunaFaolmi(socket.data.userId))) return;
+      } catch (err) {
+        console.error('narx_taklif tekshir xato:', err.message);
+        return;
+      }
+      // Таклифни эслаб қоламиз — танлашда нарх айнан шунга мос келиш шарт
+      let takliflar = safarTakliflari.get(rideId);
+      if (!takliflar) { takliflar = new Map(); safarTakliflari.set(rideId, takliflar); }
       takliflar.set(socket.data.userId, haydovchiNarx);
       const enriched = {
         ...taklif,
+        rideId,
         haydovchi_id: socket.data.userId,
         haydovchi_narx: haydovchiNarx,
         haydovchi_ism: haydovchiIsm,
-        tasdiqlangan,
+        tasdiqlangan: true,
       };
       // Хонага ҲОЗИР қўшилмаймиз — акс ҳолда таклиф берган ҲАР БИР ҳайдовчи мижознинг
       // чати ва жонли GPS'ини эшитарди. Хонага фақат танлангач қўшамиз (haydovchi_tanlandi).
-      io.to(`ride_${taklif.rideId}`).emit('yangi_taklif', enriched);
+      io.to(`ride_${rideId}`).emit('yangi_taklif', enriched);
       // Push — йўловчига (илова ёпиқ бўлса ҳам янги таклифни кўрсин)
       try {
         if (mijozId) {
           yuborFoydalanuvchiga(mijozId, {
             title: '💰 Янги таклиф',
             body: `${haydovchiIsm || 'Ҳайдовчи'} · ${haydovchiNarx.toLocaleString()} сўм`,
-            tag: `taklif-${taklif.rideId}`,
+            tag: `taklif-${rideId}`,
             url: '/yolovchi',
           });
           botFoydalanuvchiga(mijozId, `💰 Янги таклиф\n${haydovchiIsm || 'Ҳайдовчи'} · ${haydovchiNarx.toLocaleString()} сўм`);
         }
       } catch (err) { console.error('taklif push xato:', err.message); }
-      console.log(`💰 Таклиф #${taklif.rideId}: ${taklif.haydovchi_narx} сўм (haydovchi=${enriched.haydovchi_id})`);
+      console.log(`💰 Таклиф #${rideId}: ${haydovchiNarx} сўм (haydovchi=${enriched.haydovchi_id})`);
     });
 
     // Сафар эгаси (мижоз)ни текшириш ёрдамчиси.
