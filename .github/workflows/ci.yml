@@ -36,6 +36,5 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run test
-      # Lint ҳозирча информатив (эски қоида бузилишлари бор) — билдиради, лекин блокламайди
+      # Lint failures block CI.
       - run: npm run lint
-        continue-on-error: true
