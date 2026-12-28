@@ -122,6 +122,20 @@ CREATE INDEX IF NOT EXISTS idx_ratings_baholanuvchi ON ratings(baholanuvchi_id);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_ratings_ride_baholovchi ON ratings(ride_id, baholovchi_id);
 CREATE INDEX IF NOT EXISTS idx_users_telefon ON users(telefon);
 
+-- 💳 Обуналар — биз ҳайдовчидан комиссия эмас, обуна билан ишлаймиз
+CREATE TABLE IF NOT EXISTS obunalar (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  turi VARCHAR(20) NOT NULL,           -- trial, kunlik, haftalik, oylik, yillik
+  summa INTEGER NOT NULL DEFAULT 0,
+  boshlanish_sana TIMESTAMP DEFAULT NOW(),
+  tugash_sana TIMESTAMP NOT NULL,
+  holat VARCHAR(20) DEFAULT 'faol',    -- faol, tugagan, bekor
+  yaratilgan TIMESTAMP DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_obunalar_user ON obunalar(user_id);
+CREATE INDEX IF NOT EXISTS idx_obunalar_tugash ON obunalar(tugash_sana);
+
 -- Тўлов транзакциялари (Payme + Click)
 CREATE TABLE IF NOT EXISTS transactions (
   id SERIAL PRIMARY KEY,
@@ -141,24 +155,6 @@ CREATE TABLE IF NOT EXISTS transactions (
 
 CREATE INDEX IF NOT EXISTS idx_tx_ride ON transactions(ride_id);
 CREATE INDEX IF NOT EXISTS idx_tx_tashqi ON transactions(tashqi_id);
-
--- 💳 Обуналар — биз ҳайдовчидан комиссия эмас, обуна билан ишлаймиз
-CREATE TABLE IF NOT EXISTS obunalar (
-  id SERIAL PRIMARY KEY,
-  user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
-  turi VARCHAR(20) NOT NULL,           -- trial, kunlik, haftalik, oylik, yillik
-  summa INTEGER NOT NULL DEFAULT 0,
-  boshlanish_sana TIMESTAMP DEFAULT NOW(),
-  tugash_sana TIMESTAMP NOT NULL,
-  holat VARCHAR(20) DEFAULT 'faol',    -- faol, tugagan, bekor
-  yaratilgan TIMESTAMP DEFAULT NOW()
-);
-CREATE INDEX IF NOT EXISTS idx_obunalar_user ON obunalar(user_id);
-CREATE INDEX IF NOT EXISTS idx_obunalar_tugash ON obunalar(tugash_sana);
-
--- Транзакция обунага ҳам боғланиши мумкин (ҳайдовчи обуна тўлови).
--- obunalar яратилгандан кейин қўшамиз (FK тартиби учун).
-ALTER TABLE transactions ADD COLUMN IF NOT EXISTS obuna_id INTEGER REFERENCES obunalar(id);
 CREATE INDEX IF NOT EXISTS idx_tx_obuna ON transactions(obuna_id);
 
 -- 🆘 SOS шошилинч сигналлар — фойдаланувчи қизил тугмани босганида

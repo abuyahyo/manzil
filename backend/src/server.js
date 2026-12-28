@@ -25,6 +25,8 @@ const reklamaRoutes = require('./routes/reklamaRoutes');
 const topilmaRoutes = require('./routes/topilmaRoutes');
 const nizoRoutes = require('./routes/nizoRoutes');
 const { auksionlarniTekshir } = require('./controllers/reklamaController');
+const { pool } = require('./config/db');
+const createHealthRouter = require('./routes/healthRoutes');
 
 const app = express();
 const server = http.createServer(app);
@@ -53,6 +55,7 @@ app.use(express.json({ limit: '1mb' }));
 
 // io объектини routes ичида ишлатиш учун
 app.set('io', io);
+app.use(createHealthRouter(pool));
 
 // Frontend dist йўли (версия текшируви ва static хизмат учун)
 const distPath = path.join(__dirname, '..', '..', 'frontend', 'dist');
@@ -162,18 +165,25 @@ maxfiyKalitTekshir();
 
 const PORT = process.env.PORT || 5000;
 
-// Аввал миграция, кейин listen — сўровлар эски схемага тушмасин (race'ни ёпамиз).
-// Миграция хатоси серверни тўхтатмайди (uy serveri — мавжудлик муҳим), фақат лог.
+// Аввал миграция, кейин listen — хатода сервер ишга тушмасин ва эски схемага
+// сўров қабул қилмасин. Hosted deploy'да миграция pre-deploy'да юритилса,
+// AUTO_MIGRATE=0 билан стартдаги такрорий миграцияни ўчириш мумкин.
 async function ishgaTushir() {
   // Миграцияларни автомат, идемпотент юритамиз — "schema drift" хавфини йўқотади
   // (CLAUDE.md). AUTO_MIGRATE=0 билан ўчириш мумкин (қўлда бошқарилса).
   if (process.env.AUTO_MIGRATE !== '0') {
     try {
-      const { pool } = require('./config/db');
       const { migratsiyalarniYurit } = require('./config/migrate');
-      await migratsiyalarniYurit(pool);
+      const natija = await migratsiyalarniYurit(pool);
+      if (natija.xatolar.length) {
+        const { fayl, xato } = natija.xatolar[0];
+        throw new Error(`${fayl}: ${xato}`);
+      }
     } catch (e) {
-      console.error('Авто-миграция хатоси:', e.message);
+      console.error('Авто-миграция хатоси — сервер ишга тушмади:', e.message);
+      await pool.end().catch(() => {});
+      process.exitCode = 1;
+      return;
     }
   }
   server.listen(PORT, () => {
