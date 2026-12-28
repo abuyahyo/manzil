@@ -2,8 +2,8 @@
 import axios from 'axios';
 import { io } from 'socket.io-client';
 
-// Production build'да — same origin (BASE_URL бўш), backend frontend'ни ҳам беради.
-// Dev режимида — localhost:5000 (Vite dev server бошқа портда).
+// VITE_API_URL берилса (масалан, GitHub Pages + алоҳида backend), API ва Socket шу origin'га уланади.
+// Production'да қиймат берилмаса — same-origin; локал Vite режимида — localhost:5000.
 const BASE_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? '' : 'http://localhost:5000');
 
 // Axios — HTTP сўровлар учун

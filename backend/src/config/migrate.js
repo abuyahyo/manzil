@@ -5,8 +5,8 @@
 // • `backend/migrations/*.sql` алфавит тартибида ўқилади.
 // • Юритилганлари `schema_migrations` жадвалида белгиланади — қайта юрмайди.
 // • Барча миграция файллари `IF NOT EXISTS` билан — белгиланмаган бўлса ҳам хавфсиз.
-// • Битта файл хато берса — қолганини тўхтатмаймиз, фақат огоҳ берамиз (схема
-//   қисман янги бўлса ҳам сервер кўтарилсин). Хатолар жамланиб қайтарилади.
+// • Биринчи SQL хатосида кейинги миграциялар тўхтайди; хатолар натижада қайтарилади
+//   ва CLI ҳамда сервер стартни муваффақиятсиз деб ҳисоблайди.
 
 const fs = require('fs');
 const path = require('path');
@@ -57,6 +57,7 @@ async function migratsiyalarniYurit(pool, { jim = false } = {}) {
     } catch (err) {
       natija.xatolar.push({ fayl, xato: err.message });
       console.error(`  ❌ ${fayl}: ${err.message}`);
+      break;
     }
   }
 
