@@ -2,13 +2,17 @@
 
 AI yordamida (**Vibe Coding**) noldan yaratilgan real vaqtdagi taksi platformasi: yo‘lovchi narxni o‘zi taklif qiladi, haydovchilar rozilik bildiradi yoki o‘z narxini beradi.
 
+![Manzil frontend preview](docs/images/frontend-preview.png)
+
+*Frontend preview is captured from the local Vite app. Ride booking and live tracking require a configured backend and PostgreSQL database.*
+
 ## Tuzilishi
 
 ```
 manzil/
 ├── backend/                # Node.js, Express 5, Socket.io 4, PostgreSQL (Supabase)
 │   ├── migrations/         # 19 ta SQL migratsiya (RLS, Telegram, Google, nizo, PIN...)
-│   ├── test/               # 11 ta avtomatlashtirilgan test
+│   ├── test/               # 12 ta avtomatlashtirilgan test moduli
 │   └── TOLOV.md            # Payme / Click to‘lov integratsiya hujjati
 ├── frontend/               # React 19, Vite 8, Leaflet, PWA (push-sw.js), Vitest
 └── start.ps1               # Build + backend + tunnel bitta buyruqda
@@ -31,24 +35,35 @@ manzil/
 - **Oila uchun jonli kuzatuv:** `/k/:kalit` — ro‘yxatdan o‘tmasdan real vaqtda kuzatish havolasi (4 soat).
 - **Til va PWA:** 3 til (O‘zbek kirill, O‘zbek lotin, Rus), `push-sw.js` push bildirishnomalar va to‘liq PWA ikonkalari.
 
-## Testlar (`backend/test/`)
+## Arxitektura
 
-11 ta test moduli mavjud: `payme`, `click`, `tolovHolat`, `google`, `telegram`, `telegramWebhook`, `kutishHaqi`, `nizo`, `pin`, `referral`, `reyting`. Frontend’da `vitest.config.js` sozlangan.
+React/Vite frontend REST API va Socket.IO orqali Express backend’га уланади. Backend PostgreSQL’дан фойдаланади; `backend/migrations/` ўзгаришларни идемпотент қўллайди. OAuth, Telegram, тўлов ва push функциялари муҳит созламаларига боғлиқ.
+
+## Тестлар ва CI
+
+`backend/test/` да 12 та тест модули, фронтендда 10 та Vitest тести мавжуд. GitHub Actions pull request ва `main`’га push пайтида backend тестлари, frontend lint, тестлар ва production build’ни ишга туширади. Lint хатоси workflow’ни тўхтатади.
+
+Локал текшириш:
+```bash
+cd backend && npm test
+cd ../frontend && npm run lint && npm test && npm run build
+```
 
 ## Ishga tushirish
 
+Талаблар: Node.js 22+, PostgreSQL ва npm.
 ```bash
 cd backend
-npm install
+npm ci
+cp .env.example .env  # DB_USER, DB_PASSWORD ва JWT_SECRET'ни созланг
 createdb taxi_app
 psql -d taxi_app -f src/config/schema.sql
-cp .env.example .env
+npm run migrate
 npm run dev
 ```
-
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 

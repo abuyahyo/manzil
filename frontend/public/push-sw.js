@@ -2,10 +2,10 @@
 // Илова тўлиқ ёпиқ бўлса ҳам ишлайди (браузер фонда service worker'ни уйғотади).
 
 self.addEventListener('push', (event) => {
-  let data = {};
+  let data;
   try {
     data = event.data ? event.data.json() : {};
-  } catch (e) {
+  } catch {
     data = { body: event.data ? event.data.text() : '' };
   }
   const title = data.title || 'Manzil';
