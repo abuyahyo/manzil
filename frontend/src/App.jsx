@@ -1,6 +1,6 @@
 // Асосий илова — роутер билан барча саҳифалар
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Routes, Route } from 'react-router-dom';
 import { I18nProvider } from './i18n';
 import { TemaProvider } from './theme';
 import { ToastProvider } from './components/Toast';
@@ -21,6 +21,7 @@ const AkkauntSahifa    = lazy(() => import('./pages/AkkauntSahifa'));
 const UlashilganSahifa = lazy(() => import('./pages/UlashilganSahifa'));
 const ReklamaSahifa    = lazy(() => import('./pages/ReklamaSahifa'));
 const TopilmadiSahifa  = lazy(() => import('./pages/TopilmadiSahifa'));
+const Router = import.meta.env.BASE_URL === '/manzil/' ? HashRouter : BrowserRouter;
 
 function Yuklanmoqda() {
   return (
@@ -35,7 +36,7 @@ export default function App() {
     <I18nProvider>
       <TemaProvider>
       <ToastProvider>
-      <BrowserRouter>
+      <Router>
         <XatoChegarasi>
         <Suspense fallback={<Yuklanmoqda />}>
           <Routes>
@@ -56,7 +57,7 @@ export default function App() {
         </XatoChegarasi>
         <YangilanishBanner />
         <OrnatishBanner />
-      </BrowserRouter>
+      </Router>
       </ToastProvider>
       </TemaProvider>
     </I18nProvider>

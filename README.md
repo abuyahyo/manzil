@@ -6,6 +6,10 @@ AI yordamida (**Vibe Coding**) noldan yaratilgan real vaqtdagi taksi platformasi
 
 *Frontend preview is captured from the local Vite app. Ride booking and live tracking require a configured backend and PostgreSQL database.*
 
+## Live demo
+
+[Open the Manzil frontend demo](https://abuyahyo.github.io/manzil/). It shows the static frontend; ride booking, live GPS tracking, chat, and other server-backed features require a configured backend and PostgreSQL database.
+
 ## Tuzilishi
 
 ```

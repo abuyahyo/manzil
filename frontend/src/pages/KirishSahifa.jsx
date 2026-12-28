@@ -40,10 +40,16 @@ export default function KirishSahifa() {
 
       {/* Hero — app icon */}
       <div style={st.hero} className="fade-in">
-        <img src="/logo.png" alt="Manzil" style={st.appIcon} />
+        <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Manzil" style={st.appIcon} />
         <h1 style={st.appName}>{t('common.app')}</h1>
         <p style={st.tagline}>{t('home.tagline')}</p>
       </div>
+
+      {import.meta.env.BASE_URL === '/manzil/' && (
+        <p role="status" style={st.demo}>
+          Демо версия: кириш, буюртма ва жонли кузатув серверга уланмаган.
+        </p>
+      )}
 
       {/* Рол танлаш — grouped рўйхат */}
       <div style={st.section}>
@@ -120,6 +126,7 @@ const st = {
   },
   appName: { fontSize: 34, fontWeight: 700, letterSpacing: '0.37px', color: 'var(--label)' },
   tagline: { fontSize: 16, fontWeight: 400, color: 'var(--secondary-label)', maxWidth: 300, lineHeight: 1.35 },
+  demo: { margin: '0 16px 18px', padding: '12px 16px', borderRadius: 12, background: 'var(--surface)', color: 'var(--label)', fontSize: 14, lineHeight: 1.45 },
 
   section: {
     background: 'var(--surface)',

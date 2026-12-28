@@ -146,7 +146,7 @@ export default function Kirish({ kerakliRol, sarlavhaKey, onKirildi }) {
       <div style={st.topbar}><SozlamalarTugma /></div>
 
       <form style={st.karta} className="slide-up" onSubmit={yubor}>
-        <img src="/logo.png" alt="Manzil" style={st.logoBadge} />
+        <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Manzil" style={st.logoBadge} />
         <h2 style={st.sarlavha}>{sarlavha}</h2>
 
         <div style={st.group}>

@@ -67,7 +67,7 @@ export default function OrnatishBanner() {
 
   return (
     <div style={st.banner} className="slide-up">
-      <img src="/icon-192.png" alt="" style={st.ikon} />
+      <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" style={st.ikon} />
       <div style={st.matnWrap}>
         <div style={st.sarlavha}>{t('install.title')}</div>
         <div style={st.izoh}>{t('install.body')}</div>
